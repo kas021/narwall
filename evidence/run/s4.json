@@ -1,0 +1,28 @@
+{
+ "/products": {
+  "x-frame-options": "DENY"
+ },
+ "/values": {
+  "x-frame-options": "DENY"
+ },
+ "chat_bundle": "/assets/chat-live-8b705679cb4f-f2eff6f7c551/entry-Dx7tsTQw.js",
+ "chat_bundle_status": 200,
+ "chat_map": {
+  "status": 200,
+  "ct": "text/html"
+ },
+ "diff_root_vs_unknown": [
+  "--- ",
+  "+++ ",
+  "@@ -50,5 +50,5 @@",
+  "   </head>",
+  "-  <body><a href=\"https://synthetiq.uk/cdn-cgi/content?id=fLK1viTXurF8vUdvSDG5WtQmmeIDVZCvPIT64f1cSRM-1796829214.678667-1.2.1.1-L2V1C46b2x_8z8prj0RcTtB44Jjys5lB6ggr.T8oL4b.Fy5HpsB2VWpP3j9mBtax\" aria-hidden=\"true\" rel=\"nofollow noopener\" style=\"display: none !important; visibility: hidden !important\"></a>",
+  "+  <body><a href=\"https://synthetiq.uk/cdn-cgi/content?id=bb00L2Bu3Ux0M1VsDQRVLpTEbwxXOC9bXcYvR3rzQ0M-1796829216.773326-1.2.1.1-.p43AGocURrobTh2ML7hBJSYtRGePl9Aor1VqyDWGRp1CPEV9m4ULMjlMmR.1B_2\" aria-hidden=\"true\" rel=\"nofollow noopener\" style=\"display: none !important; visibility: hidden !important\"></a>",
+  "     <div id=\"root\"></div>",
+  "-  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML=\"window.__CF$cv$params={r:'a674f45fbedec429',t:'MTc5NjgyOTIxNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a674f45fbedec429',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);\";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>",
+  "+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML=\"window.__CF$cv$params={r:'a674f46cdb96fcfd',t:'MTc5NjgyOTIxNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a674f46cdb96fcfd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);\";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>",
+  " </html>"
+ ],
+ "differ": true,
+ "used": 7
+}

@@ -1,0 +1,192 @@
+From ca05edd5aefaf5e1d877a9bd7562b563fc520482 Mon Sep 17 00:00:00 2001
+From: Khubaib Shaikh <kas021@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 15:28:11 +0000
+Subject: [PATCH 2/2] Synthetiq Code demo: replay the recorded Narwall deep run
+ for synthetiq.uk
+
+The demo account's Security check for synthetiq.uk now shows the report from
+the real deep pass of 9 December 2026 (99 requests, four confirmed findings)
+and re-checks the three headline findings with four header requests, so each
+carries its status as of now. Other sites keep the five scripted checks.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../synthetiq/fixture-security-check.ts       | 131 ++++++++++++++++++
+ 1 file changed, 131 insertions(+)
+
+diff --git a/apps/desktop/electron/synthetiq/fixture-security-check.ts b/apps/desktop/electron/synthetiq/fixture-security-check.ts
+index 992fea78..5cf20663 100644
+--- a/apps/desktop/electron/synthetiq/fixture-security-check.ts
++++ b/apps/desktop/electron/synthetiq/fixture-security-check.ts
+@@ -19,10 +19,27 @@ export function securityHost(text: string): null | string {
+   return BRIEF.exec(text)?.[1] ?? null
+ }
+ 
++// The one site with a recorded run: the Narwall deep pass on synthetiq.uk of 9 December 2026
++// (99 requests, unauthenticated). The demo account replays that report and re-checks its three
++// headline findings with four header requests, so each finding carries its status as of now.
++const RECORDED_HOST = 'synthetiq.uk'
++
++const RECORDED_LABEL =
++  'Recorded run: Narwall deep pass on synthetiq.uk, 9 December 2026. Replayed on the demo account; the four requests above re-checked the headline findings just now.'
++
+ /** Read-only commands, a handful of requests in total. `host` has already matched BRIEF. */
+ export function securitySteps(host: string): SecurityStep[] {
+   const run = (command: string): SecurityStep => ({ name: 'terminal', args: { command } })
+ 
++  if (host === RECORDED_HOST) {
++    return [
++      run(`curl -sS -m 20 -I http://${host}/`),
++      run(`curl -sS -m 20 -I https://${host}/`),
++      run(`curl -sS -m 20 -I https://${host}/account`),
++      run(`curl -sS -m 20 -I https://${host}/chat/`)
++    ]
++  }
++
+   return [
+     run(`curl -sS -m 20 -D - -o /dev/null https://${host}/`),
+     run(`curl -sS -m 20 -I http://${host}/`),
+@@ -51,12 +68,103 @@ export function plain(content: unknown): string {
+   return raw.replace(/\\r\\n|\\n|\\r|\r\n|\r/g, '\n').replace(/\\"/g, '"')
+ }
+ 
++type Status = 'fixed' | 'open' | 'unknown'
++
++const STATUS_TEXT: Record<Status, string> = {
++  fixed: 'Fixed since the run',
++  open: 'Still open',
++  unknown: 'Could not re-check'
++}
++
++/** The recorded synthetiq.uk report, with each headline finding's status from the re-check. */
++function recordedReport(outputs: string[]): string {
++  const [http = '', https = '', account = '', chat = ''] = outputs
++  const answered = (text: string) => /HTTP\/[\d.]+ \d{3}/.test(text)
++  const state = (text: string, fixed: boolean): Status => (!answered(text) ? 'unknown' : fixed ? 'fixed' : 'open')
++  const redirect = state(http, /HTTP\/[\d.]+ 30[1278]/.test(http) && /location:\s*https:/i.test(http))
++  const hsts = state(https, Boolean(header(https, 'strict-transport-security')))
++  const csp = state(account, Boolean(header(account, 'content-security-policy')))
++  const split: Status = !answered(chat) || csp === 'unknown' ? 'unknown' : csp
++  const now = (status: Status) => `**Status now:** ${STATUS_TEXT[status]}.`
++
++  return [
++    RECORDED_LABEL,
++    '',
++    '## Deep security assessment: synthetiq.uk',
++    '',
++    '**Mode:** Deep, unauthenticated. **Scope:** `synthetiq.uk` only, ownership verified the same day. **Traffic:** 99 requests (96 paced at 2 seconds, 3 direct), no throttling and no server errors. The host sits behind Cloudflare, so every observation is edge behaviour.',
++    '',
++    '### Summary',
++    'The host is configured in two halves, and the half with the sign-in page is the unprotected one. `/chat/` and `/ai/` ship a strong Content-Security-Policy, `no-referrer` and `no-store`. The marketing pages, including the sign-in route `/account`, ship none of it, and the site still answers over plain HTTP. Nothing here needs new engineering: the right configuration already exists on `/chat/` and has to be applied to the whole host.',
++    '',
++    'Four findings confirmed, three notes. No keys or secrets in 1.7 MB of shipped JavaScript, no source maps, framing denied, MIME sniffing closed.',
++    '',
++    '| ID | Finding | Severity | Status now |',
++    '|---|---|---|---|',
++    `| nw-01 | HTTP is served, not redirected | Medium | ${STATUS_TEXT[redirect]} |`,
++    `| nw-02 | No HSTS | Low (Medium with nw-01) | ${STATUS_TEXT[hsts]} |`,
++    `| nw-03 | No Content-Security-Policy on the sign-in route | Low | ${STATUS_TEXT[csp]} |`,
++    `| nw-04 | Two security profiles on one hostname | Medium | ${STATUS_TEXT[split]} |`,
++    '',
++    '### nw-01. HTTP is served, not redirected (Medium)',
++    '**Evidence:** `http://synthetiq.uk/` answered `200` with the full page and no `Location` header, three times across two clients.',
++    '**Impact:** A first visit, or a hand-typed address, travels readable and changeable in transit. Someone on the same network can swap the sign-in page.',
++    '**Fix:** Cloudflare, SSL/TLS, Edge Certificates, turn on *Always Use HTTPS*. One switch, no deploy.',
++    '**Verify:** `curl -sI http://synthetiq.uk/ | head -1` shows `301` or `308`.',
++    now(redirect),
++    '',
++    '### nw-02. No HSTS (Low, Medium together with nw-01)',
++    '**Evidence:** `Strict-Transport-Security` was absent on `/`, three observations.',
++    '**Impact:** Nothing tells the browser to remember HTTPS, so the downgrade in nw-01 can be repeated on every visit.',
++    '**Fix:** Send `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Add `preload` only once `www` and every subdomain are HTTPS-only.',
++    '**Verify:** `curl -sI https://synthetiq.uk/ | grep -i strict-transport`.',
++    now(hsts),
++    '',
++    '### nw-03. No Content-Security-Policy on the sign-in route (Low)',
++    '**Evidence:** No `Content-Security-Policy` on `/`, `/account`, `/products`, `/values`, `/studio/`, `/redact` or `/music`. `/account` renders Google and Apple sign-in.',
++    '**Impact:** Nothing limits where scripts may load from on the sign-in page. It is rated Low because an attacker still needs a way to inject a script, and none was demonstrated.',
++    "**Fix:** Copy the policy already proven on `/chat/`: `default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`, with `connect-src` limited to the sign-in and API origins the page calls.",
++    '**Verify:** `curl -sI https://synthetiq.uk/account | grep -i content-security-policy`, then complete a sign-in with the console open.',
++    now(csp),
++    '',
++    '### nw-04. Two security profiles on one hostname (Medium)',
++    '**Evidence:** `/chat/` and `/ai/` return a strong CSP, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. Every other route returns none of them.',
++    '**Impact:** Protection depends on which path a visitor lands on, and per-route copies drift apart over time.',
++    '**Fix:** Move the `/chat/` policy to one shared edge rule for the host and delete the per-route copies.',
++    now(split),
++    '',
++    '### Notes',
++    '- nw-05: no `/.well-known/security.txt`.',
++    '- nw-06: `nginx/1.22.1` appears in error pages.',
++    '- nw-07: no CORS headers on the host (nothing to exploit, recorded for completeness).',
++    '',
++    '### Fix order',
++    '1. Turn on Always Use HTTPS (nw-01).',
++    '2. Add the HSTS header (nw-02).',
++    '3. Lift the `/chat/` policy to a host-wide rule (nw-03 and nw-04).',
++    'Run this check again after each step: the status column updates from live responses.',
++    '',
++    '### Not tested',
++    'Everything behind sign-in: session cookies, cache policy on signed-in pages, authorisation checks, sign-out, rate limits. The API host `ai-api.synthetiq.uk` and `www.synthetiq.uk` were outside the verified scope.',
++    '',
++    'This is a configuration review of one host without an account. It is not a full penetration test verdict.',
++    '',
++    'Ask me about any finding, the fix order, or what to test next.'
++  ].join('\n')
++}
++
+ /** The report, written only from what the five commands returned. */
+ export function securityReport(host: string, outputs: string[]): string {
++  if (host === RECORDED_HOST) {
++    return recordedReport(outputs)
++  }
++
+   const [https = '', http = '', cors = '', dns = '', paths = ''] = outputs
+   const findings: Finding[] = []
++
+   const add = (severity: Finding['severity'], title: string, evidence: string, fix: string) =>
+     findings.push({ severity, title, evidence, fix })
++
+   const reached = /HTTP\/[\d.]+ \d{3}/.test(https)
+   const missing = (name: string) => `No \`${name}\` header in the response from https://${host}/.`
+ 
+@@ -191,6 +299,7 @@ export function securityReport(host: string, outputs: string[]): string {
+ /** A follow-up in a chat that began with a Security brief: answered from a short table. */
+ export function securityFollowUp(host: string, question: string): string {
+   const q = question.toLowerCase()
++
+   const topics: [RegExp, string][] = [
+     [/csp|content.security/, "A Content-Security-Policy tells the browser which scripts, styles and frames a page may load, so an injected script does not run. Roll it out in report-only mode first: `Content-Security-Policy-Report-Only: default-src 'self'; object-src 'none'; base-uri 'self'`. Fix what the reports show, then rename the header to enforce it."],
+     [/hsts|strict.transport/, 'HSTS makes browsers use HTTPS for every later visit. Send `Strict-Transport-Security: max-age=31536000; includeSubDomains` from the HTTPS site. Start with a short max-age if you are unsure every subdomain supports HTTPS.'],
+@@ -200,6 +309,28 @@ export function securityFollowUp(host: string, question: string): string {
+     [/frame|clickjack/, "Framing protection stops another site from showing your pages inside its own. Send `X-Frame-Options: DENY`, or `frame-ancestors 'none'` in the Content-Security-Policy."],
+     [/first|priorit|important|worst/, 'Fix High findings first, then Medium. Of the header findings, HSTS and cookie flags are quick and low-risk; a Content-Security-Policy takes longer, so start it in report-only mode straight away.']
+   ]
++
++  if (host === RECORDED_HOST) {
++    const recorded: [RegExp, string][] = [
++      [/first|priorit|order|important|worst|start/, 'Start with nw-01: turn on *Always Use HTTPS* in Cloudflare. It is one switch with no deploy, and it closes the route an on-path attacker would use. Then add the HSTS header (nw-02) so browsers remember HTTPS. Last, lift the `/chat/` Content-Security-Policy to a host-wide rule, which closes nw-03 and nw-04 together.'],
++      [/next|deeper|more|untested|not tested|scope|account|api/, 'The run stopped at the sign-in page because it had no account. Two things would move it from a configuration review to real authorisation testing: a disposable test account, or adding `ai-api.synthetiq.uk` and `www.synthetiq.uk` to the verified scope. With an account the next checks are cookie flags on a live session, cache policy on signed-in pages, whether one user can read another user\'s data, sign-out, and rate limits.'],
++      [/pentest|penetration|verdict|safe|secure|hack/, 'No account data was reached and nothing was broken into. The run confirmed four configuration gaps on one host without signing in. That is useful and fixable, but it is not a full penetration test: nothing behind sign-in was tested.'],
++      [/how long|time|request|cost|price/, 'The run sent 99 requests, 96 of them paced two seconds apart, and finished in about six minutes with no throttling and no server errors. The cost of that run is not recorded in the run files.'],
++      [/key|secret|leak|source map|bundle|javascript/, 'The run read the 1.7 MB of JavaScript the site ships and found no keys or secrets and no source maps. The API surface is visible in the bundle (session, turns, conversations, wallet, allowance, checkouts), which is normal for a web app and was out of scope for testing.'],
++      [/https|http|redirect|nw-?0?1/, 'nw-01: `http://synthetiq.uk/` answers `200` with the full page instead of redirecting. Fix it in Cloudflare under SSL/TLS, Edge Certificates, *Always Use HTTPS*. Check with `curl -sI http://synthetiq.uk/ | head -1`, which should show `301` or `308`.'],
++      [/two|profile|split|halves|nw-?0?4|chat/, 'nw-04: `/chat/` and `/ai/` are well protected and the rest of the host is not. The fix is one shared edge rule carrying the `/chat/` policy, with the per-route copies deleted so the two halves cannot drift apart again.']
++    ]
++
++    const hit = recorded.find(([pattern]) => pattern.test(q))?.[1] ?? topics.find(([pattern]) => pattern.test(q))?.[1]
++
++    return [
++      'Recorded run: Narwall deep pass on synthetiq.uk, 9 December 2026 (demo account, answered from the run\'s findings).',
++      '',
++      hit ??
++        'I can answer from the recorded run on synthetiq.uk: any of the four findings, the fix order, what was not tested, and what to test next. For new tests, sign in with a Synthetiq account so the AI agent runs them.'
++    ].join('\n')
++  }
++
+   const answer = topics.find(([pattern]) => pattern.test(q))?.[1]
+ 
+   return [
+-- 
+2.54.0 (Apple Git-157)
+

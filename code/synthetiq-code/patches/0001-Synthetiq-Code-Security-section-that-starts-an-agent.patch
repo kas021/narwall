@@ -1,0 +1,795 @@
+From 83d6bf3b01730d4a433bc538f0659e6178bac218 Mon Sep 17 00:00:00 2001
+From: Khubaib Shaikh <kas021@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 14:14:06 +0000
+Subject: [PATCH 1/2] Synthetiq Code: Security section that starts an agent
+ security check, demo account button
+
+Security page: name a site you control, confirm authorisation, and a new Code
+chat opens with a read-only security-check brief. Sign-in panel offers the demo
+account only when the launch points at the local test server. The test server
+answers the brief by running five read-only commands and reporting from their
+real output, labelled as an automated demo check, not the AI model.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ .../electron/synthetiq/fixture-agent-route.ts |  22 +-
+ .../synthetiq/fixture-security-check.ts       | 211 ++++++++++++++
+ apps/desktop/src/main.tsx                     |   3 +
+ .../src/synthetiq/security-check/route.tsx    | 274 ++++++++++++++++++
+ .../security-check/security-check.css         | 128 ++++++++
+ apps/desktop/src/synthetiq/sign-in-panel.tsx  |  40 ++-
+ 6 files changed, 675 insertions(+), 3 deletions(-)
+ create mode 100644 apps/desktop/electron/synthetiq/fixture-security-check.ts
+ create mode 100644 apps/desktop/src/synthetiq/security-check/route.tsx
+ create mode 100644 apps/desktop/src/synthetiq/security-check/security-check.css
+
+diff --git a/apps/desktop/electron/synthetiq/fixture-agent-route.ts b/apps/desktop/electron/synthetiq/fixture-agent-route.ts
+index ebfbc0f7..1511d13e 100644
+--- a/apps/desktop/electron/synthetiq/fixture-agent-route.ts
++++ b/apps/desktop/electron/synthetiq/fixture-agent-route.ts
+@@ -14,6 +14,7 @@
+ //   X-Client-Request-Id is required and must be unique per call (a repeat is a replay)
+ //   unknown body fields (stop, logprobs, response_format, ...) get 422
+ 
++import { plain, securityFollowUp, securityHost, securityReport, securitySteps } from './fixture-security-check'
+ import { randomUUID } from 'node:crypto'
+ import type http from 'node:http'
+ 
+@@ -221,13 +222,24 @@ export function createFixtureAgentRoute(options: { chunkDelayMs?: number } = {})
+       }
+     ]
+ 
++    // The Security section's brief (see fixture-security-check.ts): fixed read-only commands,
++    // then a report written from what they returned. Later questions in that chat are answered
++    // from a short table. Both say they are an automated demo check, not the AI model.
++    const userTexts = messages.filter(item => item.role === 'user').map(item => plain(item.content))
++    const securitySite = securityHost(userTexts.at(-1) ?? '')
++    const securityChat = securitySite ?? userTexts.map(securityHost).find(Boolean) ?? null
++
++    if (securitySite) {
++      rounds.unshift({ when: /Security check for /, steps: securitySteps(securitySite), done: '' })
++    }
++
+     const round = rounds.find(item => item.when.test(userText) && item.steps.every(step => offered.includes(step.name)))
+     const script: Step[] = round?.steps ?? []
+     // What the last tool said, so the reply shows whether a command ran or was refused.
+     const lastTool = String(toolMessages.at(-1)?.content ?? '').replace(/\s+/g, ' ').slice(0, 220)
+ 
+     const scripted = script[toolResults]
+-    const tool = scripted ? scripted.name : script.length ? undefined : offered[0] || undefined
++    const tool = scripted ? scripted.name : script.length || securityChat ? undefined : offered[0] || undefined
+     const id = `chatcmpl-fixture-${randomUUID()}`
+     const created = Math.floor(Date.now() / 1000)
+ 
+@@ -266,7 +278,13 @@ export function createFixtureAgentRoute(options: { chunkDelayMs?: number } = {})
+       })
+     } else {
+       const text =
+-        round
++        securitySite && round
++          ? securityReport(securitySite, toolMessages.map(item => plain(item.content)))
++          : securitySite
++            ? `${securityFollowUp(securitySite, '')}\n\nThe terminal tool was not offered, so the checks could not run.`
++            : securityChat && last?.role === 'user'
++              ? securityFollowUp(securityChat, userTexts.at(-1) ?? '')
++        : round
+           ? `${round.done} ${round.steps.length === 1 ? lastTool : ''} (Test fixture reply, not a model.)`
+           : last?.role === 'tool'
+             ? 'The tool ran. This is a fixture reply, not a model.'
+diff --git a/apps/desktop/electron/synthetiq/fixture-security-check.ts b/apps/desktop/electron/synthetiq/fixture-security-check.ts
+new file mode 100644
+index 00000000..992fea78
+--- /dev/null
++++ b/apps/desktop/electron/synthetiq/fixture-security-check.ts
+@@ -0,0 +1,211 @@
++// fixture-security-check.ts — the demo account's stand-in for a security check.
++//
++// The demo account lives on the local test server and has no AI model behind it. So that the
++// Security section still does something true, the stand-in asks the engine to run a fixed set
++// of read-only commands against the named site and writes its report from what those commands
++// actually returned. Every reply says it is an automated demo check, not the AI model.
++
++export interface SecurityStep {
++  name: string
++  args: Record<string, unknown>
++}
++
++const BRIEF = /Security check for ((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})/
++
++const LABEL = 'Automated demo check (demo account: scripted checks, not the AI model).'
++
++/** The site named by a Security brief in this text, or null. */
++export function securityHost(text: string): null | string {
++  return BRIEF.exec(text)?.[1] ?? null
++}
++
++/** Read-only commands, a handful of requests in total. `host` has already matched BRIEF. */
++export function securitySteps(host: string): SecurityStep[] {
++  const run = (command: string): SecurityStep => ({ name: 'terminal', args: { command } })
++
++  return [
++    run(`curl -sS -m 20 -D - -o /dev/null https://${host}/`),
++    run(`curl -sS -m 20 -I http://${host}/`),
++    run(`curl -sS -m 20 -D - -o /dev/null -H "Origin: https://origin-check.example" https://${host}/`),
++    run(`echo SPF; dig +short TXT ${host}; echo DMARC; dig +short TXT _dmarc.${host}; echo CAA; dig +short CAA ${host}`),
++    run(
++      `for p in /.git/HEAD /.env /robots.txt /.well-known/security.txt; do printf "PATH %s " "$p"; curl -s -m 15 -o /dev/null -w "%{http_code}\\n" https://${host}$p; done`
++    )
++  ]
++}
++
++interface Finding {
++  severity: 'High' | 'Info' | 'Low' | 'Medium'
++  title: string
++  evidence: string
++  fix: string
++}
++
++const header = (text: string, name: string): null | string =>
++  new RegExp(`(?:^|\\n)\\s*(${name}:[^\\n]*)`, 'i').exec(text)?.[1]?.trim() ?? null
++
++/** Tool results arrive as text or JSON; fold either into plain lines. */
++export function plain(content: unknown): string {
++  const raw = typeof content === 'string' ? content : JSON.stringify(content ?? '')
++
++  return raw.replace(/\\r\\n|\\n|\\r|\r\n|\r/g, '\n').replace(/\\"/g, '"')
++}
++
++/** The report, written only from what the five commands returned. */
++export function securityReport(host: string, outputs: string[]): string {
++  const [https = '', http = '', cors = '', dns = '', paths = ''] = outputs
++  const findings: Finding[] = []
++  const add = (severity: Finding['severity'], title: string, evidence: string, fix: string) =>
++    findings.push({ severity, title, evidence, fix })
++  const reached = /HTTP\/[\d.]+ \d{3}/.test(https)
++  const missing = (name: string) => `No \`${name}\` header in the response from https://${host}/.`
++
++  if (!reached) {
++    return [
++      LABEL,
++      '',
++      `I could not get a response from https://${host}/, so there is nothing to report yet.`,
++      '',
++      `What came back: \`${https.replace(/\s+/g, ' ').slice(0, 300) || 'nothing'}\``,
++      '',
++      'Check the address and that the site is reachable from this computer, then run the check again from Security.'
++    ].join('\n')
++  }
++
++  if (!header(https, 'strict-transport-security')) {
++    add('Medium', 'HSTS is not set', missing('Strict-Transport-Security'),
++      'Send `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every HTTPS response.')
++  }
++
++  if (!header(https, 'content-security-policy')) {
++    add('Medium', 'No Content-Security-Policy', missing('Content-Security-Policy'),
++      "Start with `Content-Security-Policy-Report-Only: default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`, review the reports, then enforce it.")
++  }
++
++  if (!header(https, 'x-frame-options') && !/frame-ancestors/i.test(https)) {
++    add('Low', 'Pages can be framed by other sites', missing('X-Frame-Options'),
++      "Send `X-Frame-Options: DENY`, or `frame-ancestors 'none'` in the Content-Security-Policy.")
++  }
++
++  if (!header(https, 'x-content-type-options')) {
++    add('Low', 'MIME sniffing is not disabled', missing('X-Content-Type-Options'), 'Send `X-Content-Type-Options: nosniff`.')
++  }
++
++  if (!header(https, 'referrer-policy')) {
++    add('Info', 'No Referrer-Policy', missing('Referrer-Policy'), 'Send `Referrer-Policy: strict-origin-when-cross-origin`.')
++  }
++
++  const server = header(https, 'server')
++  const powered = header(https, 'x-powered-by')
++
++  if (server && /\d/.test(server)) {
++    add('Low', 'Server version is disclosed', `\`${server}\``, 'Remove the version from the Server header in the web server or proxy settings.')
++  }
++
++  if (powered) {
++    add('Low', 'Framework is disclosed', `\`${powered}\``, 'Remove the X-Powered-By header.')
++  }
++
++  for (const cookie of https.match(/(?:^|\n)\s*set-cookie:[^\n]*/gi) ?? []) {
++    const name = /set-cookie:\s*([^=;\s]+)/i.exec(cookie)?.[1] ?? 'cookie'
++    const lacks = ['Secure', 'HttpOnly', 'SameSite'].filter(flag => !new RegExp(`;\\s*${flag}`, 'i').test(cookie))
++
++    if (lacks.length) {
++      add('Medium', `Cookie \`${name}\` is missing ${lacks.join(', ')}`,
++        `The \`${name}\` cookie set by https://${host}/ has no ${lacks.join(' / ')} attribute. (Value not shown.)`,
++        `Set the cookie with \`Secure; HttpOnly; SameSite=Lax\` unless a script genuinely needs to read it.`)
++    }
++  }
++
++  if (/HTTP\/[\d.]+ \d{3}/.test(http) && !/location:\s*https:/i.test(http)) {
++    add('Medium', 'HTTP is not redirected to HTTPS', `http://${host}/ answered \`${/HTTP\/[\d.]+ \d{3}[^\n]*/.exec(http)?.[0] ?? ''}\` with no redirect to https.`,
++      'Redirect every HTTP request to its HTTPS address with a 301.')
++  }
++
++  const allow = header(cors, 'access-control-allow-origin')
++
++  if (allow && /origin-check\.example/i.test(allow)) {
++    const withCredentials = /access-control-allow-credentials:\s*true/i.test(cors)
++
++    add(withCredentials ? 'High' : 'Medium', 'CORS reflects any origin',
++      `A request with \`Origin: https://origin-check.example\` got \`${allow}\`${withCredentials ? ' and `Access-Control-Allow-Credentials: true`' : ''}.`,
++      'Answer only an allowlist of your own origins, and never combine a reflected origin with credentials.')
++  }
++
++  const section = (name: string, next: string) => dns.split(name)[1]?.split(next)[0] ?? ''
++
++  if (dns.includes('SPF') && !/v=spf1/i.test(section('SPF', 'DMARC'))) {
++    add('Low', 'No SPF record', `No \`v=spf1\` TXT record on ${host}.`, 'Publish an SPF record listing the servers that send mail for the domain, ending in `-all`.')
++  }
++
++  if (dns.includes('DMARC') && !/v=DMARC1/i.test(section('DMARC', 'CAA'))) {
++    add('Medium', 'No DMARC record', `No \`v=DMARC1\` TXT record on _dmarc.${host}.`, 'Publish `v=DMARC1; p=quarantine; rua=mailto:<your address>` and move to `p=reject` once reports are clean.')
++  }
++
++  if (dns.includes('CAA') && !dns.split('CAA')[1]?.trim()) {
++    add('Info', 'No CAA record', `No CAA record on ${host}.`, 'Add a CAA record naming the certificate authorities allowed to issue for the domain.')
++  }
++
++  const status = (path: string) => new RegExp(`PATH ${path.replace(/[.\\/]/g, '\\$&')} (\\d{3})`).exec(paths)?.[1] ?? null
++
++  if (status('/.git/HEAD') === '200') {
++    add('High', 'The Git folder may be exposed', `https://${host}/.git/HEAD answered 200.`, 'Block /.git at the web server and check whether the repository can be downloaded. If it can, rotate any secret that was ever committed.')
++  }
++
++  if (status('/.env') === '200') {
++    add('High', 'An .env file may be exposed', `https://${host}/.env answered 200.`, 'Block the path, move the file out of the web root and rotate every secret in it.')
++  }
++
++  if (status('/.well-known/security.txt') === '404') {
++    add('Info', 'No security.txt', `https://${host}/.well-known/security.txt answered 404.`, 'Publish a security.txt with a contact address for vulnerability reports.')
++  }
++
++  const order = { High: 0, Medium: 1, Low: 2, Info: 3 }
++
++  findings.sort((a, b) => order[a.severity] - order[b.severity])
++
++  const count = (severity: Finding['severity']) => findings.filter(item => item.severity === severity).length
++
++  return [
++    LABEL,
++    '',
++    `## Security check for ${host}`,
++    '',
++    findings.length
++      ? `${findings.length} findings from five read-only checks: ${count('High')} high, ${count('Medium')} medium, ${count('Low')} low, ${count('Info')} informational.`
++      : 'The five read-only checks found nothing to report.',
++    '',
++    ...findings.flatMap((item, index) => [
++      `### ${index + 1}. ${item.title} (${item.severity})`,
++      `**Evidence:** ${item.evidence}`,
++      `**Fix:** ${item.fix}`,
++      ''
++    ]),
++    '### Not checked',
++    'TLS protocol versions and certificate chain, pages behind sign-in, forms and inputs, outdated JavaScript libraries, subdomains, and anything that would change data. Sign in with a Synthetiq account for the AI agent to go further.',
++    '',
++    'Ask me about any finding, or go back to Security to run the check again.'
++  ].join('\n')
++}
++
++/** A follow-up in a chat that began with a Security brief: answered from a short table. */
++export function securityFollowUp(host: string, question: string): string {
++  const q = question.toLowerCase()
++  const topics: [RegExp, string][] = [
++    [/csp|content.security/, "A Content-Security-Policy tells the browser which scripts, styles and frames a page may load, so an injected script does not run. Roll it out in report-only mode first: `Content-Security-Policy-Report-Only: default-src 'self'; object-src 'none'; base-uri 'self'`. Fix what the reports show, then rename the header to enforce it."],
++    [/hsts|strict.transport/, 'HSTS makes browsers use HTTPS for every later visit. Send `Strict-Transport-Security: max-age=31536000; includeSubDomains` from the HTTPS site. Start with a short max-age if you are unsure every subdomain supports HTTPS.'],
++    [/cookie/, 'Session cookies should carry `Secure` (HTTPS only), `HttpOnly` (not readable by scripts) and `SameSite=Lax` (not sent on most cross-site requests). In most frameworks this is one session setting.'],
++    [/cors|origin/, 'CORS should name the exact origins that may read responses. Never echo the request Origin back, and never send `Access-Control-Allow-Credentials: true` with a wildcard or reflected origin.'],
++    [/dmarc|spf|mail|email/, 'SPF lists the servers allowed to send mail for the domain, and DMARC tells receivers what to do when a message fails. Publish SPF ending in `-all`, then DMARC with `p=quarantine`, and tighten to `p=reject` when the reports are clean.'],
++    [/frame|clickjack/, "Framing protection stops another site from showing your pages inside its own. Send `X-Frame-Options: DENY`, or `frame-ancestors 'none'` in the Content-Security-Policy."],
++    [/first|priorit|important|worst/, 'Fix High findings first, then Medium. Of the header findings, HSTS and cookie flags are quick and low-risk; a Content-Security-Policy takes longer, so start it in report-only mode straight away.']
++  ]
++  const answer = topics.find(([pattern]) => pattern.test(q))?.[1]
++
++  return [
++    LABEL,
++    '',
++    answer ??
++      `On the demo account I can explain the findings for ${host} and run the same five checks again from Security. For deeper tests and open questions, sign in with a Synthetiq account so the AI agent answers.`
++  ].join('\n')
++}
+diff --git a/apps/desktop/src/main.tsx b/apps/desktop/src/main.tsx
+index bb7af1b6..e85da8bb 100644
+--- a/apps/desktop/src/main.tsx
++++ b/apps/desktop/src/main.tsx
+@@ -47,6 +47,7 @@ import { $account, startAccount } from './synthetiq/account'
+ import { SynthetiqAccountMenu } from './synthetiq/account-menu'
+ import { SynthetiqWindow } from './synthetiq/chat-shell'
+ import { $engineState, startEngineState } from './synthetiq/code-engine-state'
++import { registerSynthetiqSecurityRoute } from './synthetiq/security-check/route'
+ import { isHermesFirst } from './synthetiq/shell-policy'
+ import { SignInPanel } from './synthetiq/sign-in-panel'
+ import { ThemeProvider } from './themes/context'
+@@ -55,6 +56,8 @@ installClipboardShim()
+ 
+ if (isHermesFirst()) {
+   document.documentElement.dataset.synthetiqCode = ''
++  // The Security section: connect a site, start an agent security check in a new chat.
++  registerSynthetiqSecurityRoute()
+ }
+ 
+ // Chromium serializes selection copies (Cmd+C, right-click Copy) with the
+diff --git a/apps/desktop/src/synthetiq/security-check/route.tsx b/apps/desktop/src/synthetiq/security-check/route.tsx
+new file mode 100644
+index 00000000..0dcaafd1
+--- /dev/null
++++ b/apps/desktop/src/synthetiq/security-check/route.tsx
+@@ -0,0 +1,274 @@
++/**
++ * The Security section of the Code window.
++ *
++ * The user names a website they control and confirms they may test it. The app then opens a
++ * new Code chat and hands the agent a security-check brief for that site. The agent runs the
++ * checks with its ordinary tools and reports in that chat, where the user keeps talking to it.
++ *
++ * Nothing is sent until the user presses the button on this page. The site list is kept on
++ * this device only.
++ */
++import './security-check.css'
++
++import { useStore } from '@nanostores/react'
++import { atom } from 'nanostores'
++import { type FormEvent, useState } from 'react'
++import { useNavigate } from 'react-router'
++
++import { requestComposerFocus, requestComposerInsert, requestComposerSubmit } from '@/app/chat/composer/focus'
++import { NEW_CHAT_ROUTE, type RouteContribution, ROUTES_AREA, SIDEBAR_NAV_AREA, type SidebarNavContribution } from '@/app/routes'
++import { registry } from '@/contrib/registry'
++
++import { handoffFreshCodeDraft } from '../code-draft-handoff'
++
++export const SYNTHETIQ_SECURITY_ROUTE = '/synthetiq-security'
++
++const STORE_KEY = 'synthetiq.security.sites.v1'
++const HOST = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
++
++interface Site {
++  host: string
++  connectedAt: number
++  lastCheckAt: null | number
++}
++
++/** A hostname from whatever was typed (a URL, a host with a path), or null. */
++export function parseHost(input: string): null | string {
++  const raw = input.trim().toLowerCase()
++
++  if (!raw) {
++    return null
++  }
++
++  let host = raw
++
++  try {
++    host = new URL(raw.includes('://') ? raw : `https://${raw}`).hostname
++  } catch {
++    return null
++  }
++
++  return HOST.test(host) ? host : null
++}
++
++function readSites(): Site[] {
++  try {
++    const value: unknown = JSON.parse(localStorage.getItem(STORE_KEY) || '[]')
++
++    if (!Array.isArray(value)) {
++      return []
++    }
++
++    return value
++      .filter((item): item is Site => typeof item?.host === 'string' && HOST.test(item.host))
++      .map(item => ({
++        host: item.host,
++        connectedAt: Number(item.connectedAt) || Date.now(),
++        lastCheckAt: Number(item.lastCheckAt) || null
++      }))
++      .slice(0, 20)
++  } catch {
++    return []
++  }
++}
++
++const $sites = atom<Site[]>(readSites())
++
++function saveSites(sites: Site[]): void {
++  $sites.set(sites)
++
++  try {
++    localStorage.setItem(STORE_KEY, JSON.stringify(sites))
++  } catch {
++    // The list is a convenience; the check itself does not depend on it.
++  }
++}
++
++/** The brief the agent receives. Read-only checks, one named site, a fixed report shape. */
++export function securityBrief(host: string): string {
++  return [
++    `Security check for ${host}`,
++    '',
++    `I own or am authorised to test https://${host}. Run a non-destructive security check of this one site and report what you find. Stay on ${host} and its own subdomains that the pages link to.`,
++    '',
++    'Use your terminal and web tools. Work through these, showing the command or request behind each result:',
++    '1. TLS: certificate validity and expiry, supported protocol versions, HTTP to HTTPS redirect, HSTS.',
++    '2. Response headers on the home page and two or three other pages: Content-Security-Policy, X-Frame-Options or frame-ancestors, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, server and framework version disclosure.',
++    '3. Cookies set on first load and on the sign-in page if there is one: Secure, HttpOnly, SameSite.',
++    '4. CORS: how the site answers a request with a foreign Origin, with and without credentials.',
++    '5. Exposed files and paths: robots.txt, sitemap.xml, /.well-known/security.txt, and a short list of commonly exposed paths such as /.git/HEAD, /.env, /server-status and backup files. Request each once.',
++    '6. DNS and mail: SPF, DMARC and CAA records.',
++    '7. Anything else you notice in the pages themselves, such as mixed content, inline secrets or API keys in scripts, or outdated JavaScript libraries.',
++    '',
++    'Rules: read-only requests only. No brute forcing, no fuzzing at volume, no login attempts, no exploitation, no denial of service, nothing that changes data. Keep it to a few requests per check. If something needs a deeper or riskier test, describe it and ask me first.',
++    '',
++    'Then give me a report: a one-paragraph summary, then each finding with severity (High, Medium, Low, Info), the evidence you observed, why it matters and the exact fix. Finish with what you did not check. After the report, stay in this chat so I can ask follow-up questions and request more tests.'
++  ].join('\n')
++}
++
++const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
++
++/** Sends the brief through the new chat's composer once it is on screen. If the composer never
++ *  takes it, the brief is left there as a draft for the user to send. */
++async function sendBrief(brief: string): Promise<'drafted' | 'failed' | 'sent'> {
++  for (let attempt = 0; attempt < 40; attempt += 1) {
++    await wait(150)
++
++    if (requestComposerSubmit(brief, { target: 'main' })) {
++      return 'sent'
++    }
++  }
++
++  if (handoffFreshCodeDraft(brief) || requestComposerInsert(brief, { mode: 'block', target: 'main' })) {
++    requestComposerFocus('main')
++
++    return 'drafted'
++  }
++
++  return 'failed'
++}
++
++function when(time: null | number): string {
++  return time ? new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet'
++}
++
++function SecurityPage() {
++  const navigate = useNavigate()
++  const sites = useStore($sites)
++  const [input, setInput] = useState('')
++  const [confirmed, setConfirmed] = useState(false)
++  const [busy, setBusy] = useState<null | string>(null)
++  const [error, setError] = useState<null | string>(null)
++
++  const run = async (host: string) => {
++    if (busy) {
++      return
++    }
++
++    setBusy(host)
++    setError(null)
++
++    const now = Date.now()
++    const known = $sites.get().find(site => site.host === host)
++
++    saveSites([
++      { host, connectedAt: known?.connectedAt ?? now, lastCheckAt: now },
++      ...$sites.get().filter(site => site.host !== host)
++    ])
++    navigate(NEW_CHAT_ROUTE)
++
++    const result = await sendBrief(securityBrief(host))
++
++    if (result === 'failed') {
++      setError('The chat did not open. Start a new chat and try again.')
++    }
++
++    setBusy(null)
++  }
++
++  const submit = (event: FormEvent) => {
++    event.preventDefault()
++
++    const host = parseHost(input)
++
++    if (!host) {
++      setError('Enter a website address such as example.com.')
++
++      return
++    }
++
++    if (!confirmed) {
++      setError('Confirm that you own this site or are authorised to test it.')
++
++      return
++    }
++
++    setInput('')
++    setConfirmed(false)
++    void run(host)
++  }
++
++  return (
++    <div className="syn-seccheck" data-synthetiq-security-route="">
++      <header>
++        <h1>Security</h1>
++        <p>Connect a website you control. The agent checks it, reports what it finds, and stays in the chat for questions and further tests.</p>
++      </header>
++
++      <form onSubmit={submit}>
++        <label htmlFor="syn-seccheck-host">Website</label>
++        <input
++          autoCapitalize="off"
++          autoComplete="off"
++          autoCorrect="off"
++          id="syn-seccheck-host"
++          onChange={event => setInput(event.target.value)}
++          placeholder="example.com"
++          spellCheck={false}
++          value={input}
++        />
++        <label className="syn-seccheck-confirm">
++          <input checked={confirmed} onChange={event => setConfirmed(event.target.checked)} type="checkbox" />
++          <span>I own this site or am authorised to test it.</span>
++        </label>
++        {error && <p className="syn-seccheck-error" role="alert">{error}</p>}
++        <button className="sq-primary" disabled={busy !== null} type="submit">
++          {busy ? 'Starting…' : 'Connect and run security check'}
++        </button>
++        <p className="syn-seccheck-note">The check uses your selected Code model and your Synthetiq credits. Requests are read-only.</p>
++      </form>
++
++      {sites.length > 0 && (
++        <section aria-label="Connected sites">
++          <h2>Connected sites</h2>
++          <ul>
++            {sites.map(site => (
++              <li key={site.host}>
++                <div>
++                  <strong>{site.host}</strong>
++                  <span>Last check: {when(site.lastCheckAt)}</span>
++                </div>
++                <div>
++                  <button disabled={busy !== null} onClick={() => void run(site.host)} type="button">
++                    Run check again
++                  </button>
++                  <button
++                    aria-label={`Remove ${site.host}`}
++                    disabled={busy !== null}
++                    onClick={() => saveSites($sites.get().filter(item => item.host !== site.host))}
++                    type="button"
++                  >
++                    Remove
++                  </button>
++                </div>
++              </li>
++            ))}
++          </ul>
++        </section>
++      )}
++    </div>
++  )
++}
++
++let registered = false
++
++/** Adds the Security page and its sidebar row to the Code window. Call once, before render. */
++export function registerSynthetiqSecurityRoute(): void {
++  if (registered) {
++    return
++  }
++
++  registered = true
++  registry.register({
++    id: 'synthetiq-security',
++    area: ROUTES_AREA,
++    title: 'Security',
++    data: { path: SYNTHETIQ_SECURITY_ROUTE } satisfies RouteContribution,
++    render: () => <SecurityPage />
++  })
++  registry.register({
++    id: 'synthetiq-security-nav',
++    area: SIDEBAR_NAV_AREA,
++    data: { codicon: 'shield', label: 'Security', path: SYNTHETIQ_SECURITY_ROUTE } satisfies SidebarNavContribution
++  })
++}
+diff --git a/apps/desktop/src/synthetiq/security-check/security-check.css b/apps/desktop/src/synthetiq/security-check/security-check.css
+new file mode 100644
+index 00000000..395b6499
+--- /dev/null
++++ b/apps/desktop/src/synthetiq/security-check/security-check.css
+@@ -0,0 +1,128 @@
++/* The Security section (security-check/route.tsx): one form and the connected-site list. */
++
++.syn-seccheck {
++  width: 100%;
++  max-width: 640px;
++  margin: 0 auto;
++  padding: 40px 24px;
++  display: grid;
++  gap: 28px;
++  align-content: start;
++  overflow-y: auto;
++  height: 100%;
++  color: var(--foreground, inherit);
++}
++
++.syn-seccheck h1 {
++  font-size: 22px;
++  font-weight: 600;
++  margin: 0 0 6px;
++}
++
++.syn-seccheck h2 {
++  font-size: 15px;
++  font-weight: 600;
++  margin: 0 0 10px;
++}
++
++.syn-seccheck header p,
++.syn-seccheck-note,
++.syn-seccheck li span {
++  color: var(--muted-foreground, #8a8a8a);
++  font-size: 13.5px;
++  line-height: 1.5;
++  margin: 0;
++}
++
++.syn-seccheck form {
++  display: grid;
++  gap: 12px;
++  padding: 20px;
++  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
++  border-radius: 14px;
++}
++
++.syn-seccheck form > label:first-child {
++  font-size: 13px;
++  font-weight: 600;
++}
++
++.syn-seccheck input:not([type='checkbox']) {
++  width: 100%;
++  padding: 10px 12px;
++  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
++  border-radius: 10px;
++  background: transparent;
++  color: inherit;
++  font-size: 15px;
++}
++
++.syn-seccheck-confirm {
++  display: flex;
++  gap: 8px;
++  align-items: center;
++  font-size: 13.5px;
++}
++
++.syn-seccheck-error {
++  color: var(--destructive, #d1242f);
++  font-size: 13.5px;
++  margin: 0;
++}
++
++.syn-seccheck form > button {
++  padding: 10px 16px;
++  border-radius: 10px;
++  border: 0;
++  background: var(--primary, #2f3bd6);
++  color: var(--primary-foreground, #ffffff);
++  font-size: 14.5px;
++  font-weight: 600;
++  cursor: pointer;
++}
++
++.syn-seccheck button:disabled {
++  opacity: 0.55;
++  cursor: default;
++}
++
++.syn-seccheck ul {
++  list-style: none;
++  margin: 0;
++  padding: 0;
++  display: grid;
++  gap: 8px;
++}
++
++.syn-seccheck li {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  gap: 12px;
++  padding: 12px 14px;
++  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
++  border-radius: 12px;
++}
++
++.syn-seccheck li > div:first-child {
++  display: grid;
++  gap: 2px;
++  min-width: 0;
++  overflow-wrap: anywhere;
++}
++
++.syn-seccheck li > div:last-child {
++  display: flex;
++  gap: 8px;
++  flex-shrink: 0;
++}
++
++.syn-seccheck li button {
++  padding: 6px 12px;
++  border-radius: 8px;
++  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
++  background: transparent;
++  color: inherit;
++  font-size: 13px;
++  cursor: pointer;
++}
+diff --git a/apps/desktop/src/synthetiq/sign-in-panel.tsx b/apps/desktop/src/synthetiq/sign-in-panel.tsx
+index a394d10a..61ee54b4 100644
+--- a/apps/desktop/src/synthetiq/sign-in-panel.tsx
++++ b/apps/desktop/src/synthetiq/sign-in-panel.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from 'react'
++import { useEffect, useState } from 'react'
+ 
+ import { ExternalLink } from '@/lib/external-link'
+ 
+@@ -14,6 +14,39 @@ export function SignInPanel({ onSignedIn }: { onSignedIn?: () => void }) {
+   const [error, setError] = useState('')
+   const [email, setEmail] = useState('')
+   const [password, setPassword] = useState('')
++  // The demo account exists only on the local test server, so the button is offered only
++  // when this launch is pointed at one. Its replies are staged; no AI model answers.
++  const [demo, setDemo] = useState(false)
++
++  useEffect(() => {
++    let live = true
++
++    void window.synthetiq?.gateway?.config().then(
++      config => {
++        if (live) setDemo(config.environment === 'fixture')
++      },
++      () => undefined
++    )
++
++    return () => {
++      live = false
++    }
++  }, [])
++
++  const continueWithDemo = async () => {
++    if (busy) return
++    setBusy(true)
++    setError('')
++    try {
++      const code = await signIn('fixture@synthetiq.test', 'fixture-password')
++      if (code) setError(signInError(code))
++      else onSignedIn?.()
++    } catch {
++      setError('The demo account is not available.')
++    } finally {
++      setBusy(false)
++    }
++  }
+ 
+   const submit = async (event: React.FormEvent) => {
+     event.preventDefault()
+@@ -37,6 +70,11 @@ export function SignInPanel({ onSignedIn }: { onSignedIn?: () => void }) {
+       <SynthetiqGlyph className="synthetiq-login-mark" />
+       <h1>Welcome back</h1>
+       <p className="synthetiq-login-intro">Sign in to Synthetiq to start coding.</p>
++      {demo && (
++        <button className="sq-primary" disabled={busy} onClick={() => void continueWithDemo()} type="button">
++          Continue with demo account
++        </button>
++      )}
+       <BrowserSignInButton
+         busy={busy}
+         onError={setError}
+-- 
+2.54.0 (Apple Git-157)
+

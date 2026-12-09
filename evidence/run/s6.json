@@ -1,0 +1,43 @@
+{
+ "/ai/": {
+  "status": 200,
+  "ct": "text/html",
+  "bytes": 13653,
+  "server": "cloudflare",
+  "head": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device"
+ },
+ "/ai/v1": {
+  "status": 404,
+  "ct": "text/html",
+  "bytes": 1669,
+  "server": "cloudflare",
+  "head": "<html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente"
+ },
+ "/ai/v1/session": {
+  "status": 404,
+  "ct": "text/html",
+  "bytes": 1669,
+  "server": "cloudflare",
+  "head": "<html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente"
+ },
+ "/ai/v1/allowance": {
+  "status": 404,
+  "ct": "text/html",
+  "bytes": 1669,
+  "server": "cloudflare",
+  "head": "<html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente"
+ },
+ "/ai/v1/wallet": {
+  "status": 404,
+  "ct": "text/html",
+  "bytes": 1669,
+  "server": "cloudflare",
+  "head": "<html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente"
+ },
+ "POST no-cred": {
+  "status": 404,
+  "ct": "text/html",
+  "body": "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.22.1</center>\r\n<script>(function(){funct"
+ },
+ "used": 6
+}

@@ -1,0 +1,62 @@
+{
+ "repro_hsts_absent": [
+  {
+   "i": 1,
+   "hsts": null,
+   "csp": null,
+   "status": 200
+  },
+  {
+   "i": 2,
+   "hsts": null,
+   "csp": null,
+   "status": 200
+  }
+ ],
+ "repro_plaintext": [
+  {
+   "i": 1,
+   "status": 200,
+   "bytes": 3474,
+   "hash": "6cc02692870994f7",
+   "location": null
+  },
+  {
+   "i": 2,
+   "status": 200,
+   "bytes": 3474,
+   "hash": "0a2ee7cb1a888244",
+   "location": null
+  }
+ ],
+ "options_status": {
+  "status": 405,
+  "allow": null,
+  "acao": null
+ },
+ "chat_headers": {
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://appleid.cdn-apple.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://synthetiq.uk/assets/chat-live-e73d2aa1e9a0-f2eff6f7c551/ocr/ https://synthetiq.uk/assets/chat-live-70dddf23f3d2-f2eff6f7c551/ocr/ https://synthetiq.uk/assets/chat-live-171e2f49886f-f2eff6f7c551/ocr/ https://ai-api.synthetiq.uk/ai-auth/v1/ https://ai-api.synthetiq.uk/ai/v1/ https://app.khubaib.me/ https://appleid.apple.com/; object-src 'none'; frame-src https://appleid.apple.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "server": "cloudflare",
+  "x-frame-options": "DENY"
+ },
+ "js": {
+  "status": 200,
+  "bytes": 200000,
+  "ct": "application/javascript"
+ },
+ "js_findings": {
+  "sourcemap_ref": false,
+  "api_bases": [],
+  "path_literals": [],
+  "firebase": [],
+  "keys": []
+ },
+ "map": {
+  "status": 200,
+  "bytes": 3771,
+  "ct": "text/html",
+  "real": false
+ },
+ "used": 8
+}

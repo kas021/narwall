@@ -1,0 +1,31 @@
+{
+ "account": {
+  "status": 200,
+  "bytes": 3771,
+  "set_cookie": [
+   ""
+  ],
+  "cookie_present": false,
+  "csp": false,
+  "hsts": null,
+  "cache": "no-store, no-cache, must-revalidate, max-age=0"
+ },
+ "/studio/": {
+  "status": 200,
+  "csp": false
+ },
+ "/redact": {
+  "status": 200,
+  "csp": false
+ },
+ "/music": {
+  "status": 200,
+  "csp": false
+ },
+ "api_on_scope": {
+  "status": 404,
+  "ct": "text/html",
+  "body_head": "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not F"
+ },
+ "used": 5
+}

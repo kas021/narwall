@@ -1,0 +1,131 @@
+{
+ "root_hash": "80b4fa40d4c2cb6d",
+ "root_bytes": 3771,
+ "assets": [
+  "/assets/account-google-public-20261124-5e9a1ea4ed91/index-BCpik847.css",
+  "/assets/account-google-public-20261124-5e9a1ea4ed91/index-CrZvzs6z.js"
+ ],
+ "CORS foreign OPTIONS": {},
+ "CORS foreign GET": {
+  "vary": "accept-encoding"
+ },
+ "CORS allowed OPTIONS": {},
+ "CORS allowed GET": {
+  "vary": "accept-encoding"
+ },
+ "paths": {
+  "/openapi.json": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/docs": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/redoc": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/api": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/api/health": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/health": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/.git/HEAD": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/.env": {
+   "status": 200,
+   "bytes": 3769,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/admin": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/login": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/values": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/chat/": {
+   "status": 200,
+   "bytes": 2348,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-sc"
+  },
+  "/backup.zip": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/sitemap.xml.bak": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/package.json": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  },
+  "/index.js.map": {
+   "status": 200,
+   "bytes": 3771,
+   "ct": "text/html",
+   "same_as_shell": false,
+   "head": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-w"
+  }
+ },
+ "used": 21
+}
